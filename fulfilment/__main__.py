@@ -20,6 +20,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="fulfilment",
                                      description="Olist fulfilment & shipment delay analytics")
     parser.add_argument("--test-db", action="store_true", help="use the test database")
+    parser.add_argument("--env-file", metavar="PATH",
+                        help="read database settings from this file instead of .env (e.g. .env.cloud)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     etl = sub.add_parser("etl", help="load the Olist CSVs into MySQL")
@@ -40,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     dash = sub.add_parser("dashboard", help="start the Streamlit dashboard")
     dash.add_argument("--port", type=int, default=8501)
     args = parser.parse_args(argv)
+    if args.env_file:
+        from .config import load_env_file
+        load_env_file(args.env_file)  # also inherited by the dashboard process below
 
     if args.command == "dashboard":
         return subprocess.call([sys.executable, "-m", "streamlit", "run",

@@ -12,7 +12,15 @@ from .config import SQL_DIR, db_settings
 
 
 def get_engine(test: bool = False) -> Engine:
-    return create_engine(db_settings(test).url, pool_pre_ping=True)
+    settings = db_settings(test)
+    return create_engine(settings.url, connect_args=settings.connect_args,
+                         pool_pre_ping=True, pool_recycle=280)
+
+
+def is_tidb(engine: Engine) -> bool:
+    """TiDB is MySQL-compatible but has no stored procedures."""
+    with engine.connect() as conn:
+        return "tidb" in conn.exec_driver_sql("SELECT VERSION()").scalar().lower()
 
 
 def split_statements(sql: str) -> list[str]:
@@ -36,9 +44,10 @@ def run_sql_file(engine: Engine, path: Path) -> int:
 
 
 def create_schema(engine: Engine) -> None:
-    """(Re)create all tables, then views and stored procedures."""
+    """(Re)create all tables, then views and stored procedures (procedures skipped on TiDB)."""
     run_sql_file(engine, SQL_DIR / "schema.sql")
-    for folder in ("views", "procedures"):
+    folders = ("views",) if is_tidb(engine) else ("views", "procedures")
+    for folder in folders:
         for path in sorted((SQL_DIR / folder).glob("*.sql")):
             run_sql_file(engine, path)
 

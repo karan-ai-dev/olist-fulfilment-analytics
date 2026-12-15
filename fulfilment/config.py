@@ -17,6 +17,16 @@ SQL_DIR = Path(__file__).resolve().parent / "sql"
 load_dotenv(PROJECT_ROOT / ".env")
 
 
+def load_env_file(path: str | Path) -> None:
+    """Use another settings file (e.g. .env.cloud for the hosted database)."""
+    path = Path(path)
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    if not path.exists():
+        raise FileNotFoundError(f"Settings file not found: {path}")
+    load_dotenv(path, override=True)
+
+
 @dataclass(frozen=True)
 class DbSettings:
     host: str
@@ -24,6 +34,15 @@ class DbSettings:
     user: str
     password: str
     database: str
+    ssl: bool = False
+
+    @property
+    def connect_args(self) -> dict:
+        """TLS options; hosted databases such as TiDB Cloud require an encrypted connection."""
+        if not self.ssl:
+            return {}
+        import certifi
+        return {"ssl_ca": certifi.where(), "ssl_verify_cert": True, "ssl_verify_identity": True}
 
     @property
     def url(self) -> URL:
@@ -53,4 +72,5 @@ def db_settings(test: bool = False) -> DbSettings:
         user=os.environ["MYSQL_USER"],
         password=os.environ["MYSQL_PASSWORD"],
         database=database,
+        ssl=os.getenv("MYSQL_SSL", "false").strip().lower() in ("1", "true", "yes"),
     )

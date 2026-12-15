@@ -37,7 +37,9 @@ def test_overview_numbers_and_findings(app):
     assert metrics["Orders"].replace(",", "").isdigit()
     assert metrics["Delivered on time"].endswith("%")
     findings = [m.value for m in app.markdown if m.value.startswith("- **")]
-    assert len(findings) >= 4
+    # Full Olist data gives 5 findings; the 5-order CI database gives fewer.
+    full_data = read_sql(get_engine(), "SELECT COUNT(*) AS n FROM fact_orders")["n"][0] > 1000
+    assert len(findings) >= (4 if full_data else 1)
 
 
 def test_order_lookup_finds_an_order(app):

@@ -8,7 +8,7 @@ import pandas as pd
 from sqlalchemy.engine import Engine
 
 from .config import SQL_DIR
-from .db import read_sql
+from .db import is_tidb, read_sql
 
 ANALYTICS_DIR = SQL_DIR / "analytics"
 
@@ -74,7 +74,13 @@ def run_all(engine: Engine, start_date=DEFAULT_START, end_date=DEFAULT_END) -> d
 
 
 def daily_snapshot(engine: Engine, day) -> pd.DataFrame:
-    """Call the sp_daily_operations_snapshot stored procedure."""
+    """Call the sp_daily_operations_snapshot stored procedure.
+
+    TiDB has no stored procedures, so there the same SELECT runs as a plain query.
+    """
+    if is_tidb(engine):
+        sql = (SQL_DIR / "daily_operations_snapshot.sql").read_text(encoding="utf-8")
+        return _tidy(read_sql(engine, sql, {"p_day": pd.Timestamp(day).date()}))
     raw = engine.raw_connection()
     try:
         cur = raw.cursor()
